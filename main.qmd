@@ -1,0 +1,173 @@
+---
+title: "main"
+format: html
+editor: visual
+---
+
+## Functions
+
+Example:
+
+```{r}
+testfun <- function() {}
+testfun()
+class(testfun)
+
+testfun <- function() {
+    print("this function does nothing")
+}
+
+testfun()
+
+testfun <- function(sometext) {
+    print(sometext)
+}
+
+testfun(sometext = "this function does slightly more, but still not much")
+
+my_age <- function(birthday, output_unit) {
+    difftime(Sys.time(), birthday, units = output_unit)
+}
+
+my_age(birthday = "1999-10-10", output_unit = "days")
+
+my_age <- function(birthday, output_unit = "days") {
+    difftime(Sys.time(), birthday, units = output_unit)
+}
+
+# if not stated otherwise, our function uses the unit "days"
+my_age("1997-04-23")
+my_age("1997-04-23", "hours")
+```
+
+Task 1:
+
+```{r}
+calc_BMI <- function(weight_kg, height_cm){
+  weight_kg / (height_cm*height_cm)
+}
+
+calc_BMI(70,186)
+
+calc_F <- function(C){
+  C * (9/5) + 32
+}
+
+calc_F(21)
+
+calc_Euclid <- function(x1, x2, y1, y2){
+  sqrt((x2-x1)^2 +(y2-y1)^2)
+}
+
+calc_Euclid(0,4,0,3)
+```
+
+Task 2 and 3:
+
+```{r}
+library(readr)
+library(tidyr)
+library(sf)
+library(ggplot2)
+library(dplyr)
+library(lubridate)
+
+wb <- read_delim("Datasets/wildschwein_BE_2056.csv")
+
+wb <- wb |>
+  filter(
+    TierName %in% c("Sabi", "Rosa"),
+    DatetimeUTC >= as.POSIXct("2015-04-01"),
+    DatetimeUTC <= as.POSIXct("2015-04-15")
+  )
+
+# round date
+wb$timeRound <- round_date(wb$DatetimeUTC, unit = "15 minutes")
+```
+
+Task 4:
+
+```{r}
+
+wb_sabi <- wb |> 
+  filter(
+    TierName == "Sabi"
+  )
+
+wb_rosa <- wb |> 
+  filter(
+    TierName == "Rosa"
+  )
+
+wb_join <- full_join(wb_sabi, wb_rosa, by = "timeRound")
+
+wb_join$dist <- calc_Euclid(wb_join$E.x, wb_join$E.y, wb_join$N.x, wb_join$N.y)
+
+wb_join$meet <- wb_join$dist <= 100
+```
+
+Task 5:
+
+```{r}
+wb_join <- wb_join |>
+  select(timeRound, meet)
+
+wb <- left_join(wb, wb_join, by = "timeRound")
+
+
+ggplot(wb, aes(x = E, y = N)) +
+  geom_point(
+    aes(
+      color = TierName,
+      alpha = meet
+    ),
+    size = 3
+  ) +
+  scale_color_manual(
+    values = c(
+      "Sabi" = "red",
+      "Rosa" = "blue"
+    )
+  ) +
+  scale_alpha_manual(
+    values = c(
+      "TRUE" = 1,
+      "FALSE" = 0.3
+    )
+  ) +
+  coord_equal() +
+  theme_minimal()
+```
+
+task 6:
+
+```{r}
+library(plotly)
+
+plot_ly() |>
+  add_trace(
+    data = subset(wb, meet),
+    x = ~E, y = ~N, z = ~timeRound,
+    color = ~TierName,
+    colors = c("red", "blue"),
+    type = "scatter3d",
+    mode = "markers",
+    marker = list(size = 4, opacity = 1)
+  ) |>
+  add_trace(
+    data = subset(wb, !meet),
+    x = ~E, y = ~N, z = ~timeRound,
+    color = ~TierName,
+    colors = c("red", "blue"),
+    type = "scatter3d",
+    mode = "markers",
+    marker = list(size = 4, opacity = 0.3)
+  ) |>
+  layout(
+    scene = list(
+      xaxis = list(title = "Easting"),
+      yaxis = list(title = "Northing"),
+      zaxis = list(title = "Time")
+    )
+  )
+```
